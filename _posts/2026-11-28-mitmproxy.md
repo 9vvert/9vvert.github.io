@@ -1,5 +1,5 @@
 ---
-title: 百度贴吧cookie恢复机制分析 -- 学习web代理工具mitmproxy + 深入理解https中的“证书”
+title: 百度贴吧cookie恢复机制分析 -- 学习web代理工具mitmproxy + 理解https中的“证书”
 categories: [learn, learn-a-new-tool]
 tags: [web, tool]
 ---

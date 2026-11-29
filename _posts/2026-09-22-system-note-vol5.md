@@ -88,14 +88,45 @@ config.home.file	Home Manager 管理的用户文件
 config.systemd.user	用户级 systemd 配置
 ```
 
-有时候刚刚Rebuild完，但是shell session还没有来得及更新，可以用下面的方法：
+### nixos中home/system级别的sesssion vars
+
+home级别的session:
+
+```nix
+# home级
+{pkgs, config, ...} :
+
+{
+  home.sessionVariables = {
+    JAVA_HOME = "${pkgs.jdk21}";
+
+    # set a mutable directory for npm
+    NPM_CONFIG_PREFIX = "${config.home.homeDirectory}/.npm-global";
+  };
+}
+
+# system级
+{pkgs,lib,...}:
+
+{
+  environment.sessionVariables = {
+    CHROME_BIN = lib.getExe pkgs.google-chrome;
+    CHROME_HOME = "${pkgs.google-chrome}";
+    CHROME_PATH = "${pkgs.google-chrome}/share/google/chrome/chrome";
+  };
+}
+```
+
+激活脚本分别存放在`~/.nix-profile/etc/profile.d/hm-session-vars.sh`和`/etc/set-environment`(指向`/etc/static/set-environment`)，有时候刚build完会发现变量还没有加载，可以手动激活.
+
+但是home级别的脚本有点特殊，它使用了`__HM_SESS_VARS_SOURCED`变量来避免重复加载(如果当前环境中为1，就会跳过后续变量的载入). 所以在激活前可能需要先将其unset：
 
 ```
 unset __HM_SESS_VARS_SOURCED
 source ~/.nix-profile/etc/profile.d/hm-session-vars.sh
 ```
 
-`hm-session-vars.sh`中存放了session vars:
+`hm-session-vars.sh`的一个example如下：
 
 ```nix
 if [ -n "${__HM_SESS_VARS_SOURCED-}" ]; then return; fi
@@ -120,4 +151,28 @@ export PATH="/home/woc/.npm-global/bin${PATH:+:}$PATH"
 export QT_PLUGIN_PATH="/nix/store/645f2wa2pf4ni8g0jr4avbm2ii0bmqf5-fcitx5-with-addons-5.1.19/lib/qt-6/plugins${QT_PLUGIN_PATH:+:}$QT_PLUGIN_PATH"
 ```
 
-`__HM_SESS_VARS_SOURCED`标识会避免重复加载. 我们需要先将其unset然后手动加载.
+### nixos下.desktop文件的存放位置
+
+```
+/run/current-system/sw/share/applications/	NixOS 系统级安装的应用
+~/.nix-profile/share/applications/	用户 Profile 安装的应用
+/etc/profiles/per-user/$USER/share/applications/	用户级 Profile，包括部分 Home Manager 配置
+~/.local/state/nix/profiles/profile/share/applications/	新版 Nix 用户 Profile 可能使用的位置
+~/.local/share/applications/	用户手动创建或修改的 Desktop Entry
+/nix/store/*/share/applications/	.desktop 文件实际存储的位置
+~/.local/share/flatpak/exports/share/applications/	用户级 Flatpak 应用
+/var/lib/flatpak/exports/share/applications/	系统级 Flatpak 应用
+```
+
+应用启动器主要通过`$XDG_DATA_DIRS`和`$XDG_DATA_HOME` 两个变量寻找.
+
+
+### nixos获得二进制包的路径
+
+```
+${pkgs.google-chrome}	包的输出路径
+pkgs.google-chrome.outPath	包的输出路径
+lib.getExe pkgs.google-chrome	获取主要可执行文件
+lib.getExe' pkgs.google-chrome "google-chrome-stable"	获取指定名称的可执行文件
+${pkgs.google-chrome}/share/...	获取包内指定资源
+```
